@@ -1,9 +1,12 @@
 # get_data.py
-# Downloads the two week 9 datasets into data/, straight from the publishers.
+# Downloads the project's datasets into data/, straight from the publishers:
+#   the two week 9 datasets (MAP's FBI archive, the Washington Post file) and
+#   NOAA's daily weather for Dallas Love Field (for the weather what-if).
 # Run it from the project's top folder:   python -m src.get_data
 # Anyone who clones the repo runs this once and gets the same data/ folder,
 # so the big raw files never have to be committed to Git.
 
+from datetime import date     # Today's date, the last day of weather to ask for
 from pathlib import Path      # Builds file paths that work on Windows, Mac, and Linux
 import pandas as pd           # Reads and filters the Washington Post file
 import requests               # Downloads files over HTTPS
@@ -28,13 +31,24 @@ EXPECTED_WAPO_DALLAS_ROWS = 1567          # The handout says we must get exactly
 NAME_COLUMNS = ["victim_last", "victim_first"]   # Real victims' names: dropped, never saved or printed
 DOWNLOAD_TIMEOUT_SECONDS = 120
 
+# NOAA NCEI daily weather summaries (no API key needed).
+# Station USW00013960 = Dallas Love Field, the closest long-running station to
+# the city. Starts at the beginning of 2014: the city's incident feed starts
+# June 1, 2014 (week 11), but a few murders logged then happened months earlier.
+WEATHER_URL = "https://www.ncei.noaa.gov/access/services/data/v1"
+WEATHER_STATION = "USW00013960"
+WEATHER_START = "2014-01-01"
+WEATHER_COLUMNS = ["PRCP", "TMAX", "TMIN"]   # Rain (inches), daily high and low (deg F)
+WEATHER_FILE = DATA_DIR / "weather_dallas.csv"
 
-def fetch(url, dest):
+
+def fetch(url, dest, params=None):
     """Download url to dest, unless dest already exists (then reuse the cached copy)."""
     if dest.exists():
         print(f"cached: {dest.name}")
         return
-    response = requests.get(url, timeout=DOWNLOAD_TIMEOUT_SECONDS)
+    # Query values go in as a dict so requests URL-encodes them correctly
+    response = requests.get(url, params=params, timeout=DOWNLOAD_TIMEOUT_SECONDS)
     response.raise_for_status()                  # Stop with an error on a 404/403 instead of saving an error page
     if response.content.lstrip()[:15].lower().startswith(b"<!doctype html"):
         raise ValueError(f"{url} returned a web page, not a CSV. The link may have rotated.")
@@ -51,13 +65,40 @@ def build_wapo_dallas(all_file, dallas_file):
     return len(dallas)
 
 
+def weather_params(end=None):
+    """The NOAA query: daily rain and temperatures at Love Field, from the feed's start to end (default today)."""
+    return {
+        "dataset": "daily-summaries",
+        "stations": WEATHER_STATION,
+        "startDate": WEATHER_START,
+        "endDate": (end or date.today()).isoformat(),
+        "dataTypes": ",".join(WEATHER_COLUMNS),
+        "units": "standard",          # Inches and degrees Fahrenheit
+        "format": "csv",
+    }
+
+
+def check_weather(weather_file):
+    """Load the weather file and return (days, first date, last date, missing values per column)."""
+    weather = pd.read_csv(weather_file, parse_dates=["DATE"])
+    missing_columns = [c for c in ["STATION", "DATE"] + WEATHER_COLUMNS if c not in weather.columns]
+    if missing_columns:
+        raise ValueError(f"{weather_file.name} is missing columns {missing_columns}")
+    missing = weather[WEATHER_COLUMNS].isna().sum().to_dict()
+    return len(weather), weather["DATE"].min().date(), weather["DATE"].max().date(), missing
+
+
 def main():
-    """Download both sources and build data/wapo_dallas.csv."""
+    """Download every source, build data/wapo_dallas.csv, and check the weather file."""
     DATA_DIR.mkdir(exist_ok=True)
     fetch(MAP_URL, MAP_FILE)
     fetch(WAPO_URL, WAPO_ALL_FILE)
     rows = build_wapo_dallas(WAPO_ALL_FILE, WAPO_DALLAS_FILE)
     print(f"wapo_dallas.csv: {rows} rows (expect {EXPECTED_WAPO_DALLAS_ROWS})")
+
+    fetch(WEATHER_URL, WEATHER_FILE, params=weather_params())
+    days, first, last, missing = check_weather(WEATHER_FILE)
+    print(f"weather_dallas.csv: {days} days, {first} to {last}, missing values {missing}")
 
 
 if __name__ == "__main__":     # Run main() only when this file is run directly

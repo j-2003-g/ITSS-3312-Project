@@ -1,0 +1,26 @@
+Murders (one per case, week 13 rules): 1121
+  35 extra victim rows dropped (same incident, same outcome)
+  15 rows dropped for missing lat/lon
+Matched to a weather day: 1121 (0 without weather)
+Unsolved overall: 48.3%
+Rainy days among murders: 168  (rain unknown for 1)
+Hot days among murders: 226
+
+H1: rainy-day murders are more often unsolved
+  rainy day (>= 0.1 in): 48.8% unsolved of 168
+  dry day: 48.3% unsolved of 952
+  difference: +0.5% (95% CI -7.7% to +8.7%), p = 0.907
+  same year, division and weapon: odds ratio 1.03 (95% CI 0.73 to 1.43), p = 0.882
+  what-if, solved at the 'dry day' rate: +0.8 murders solved (95% CI -13 to +15)
+  verdict: NOT SUPPORTED: the difference is within what chance alone produces.
+
+H2: hot-day murders differ in how often they are unsolved
+  hot day (high >= 95 F): 48.7% unsolved of 226
+  other days: 48.3% unsolved of 895
+  difference: +0.4% (95% CI -6.9% to +7.7%), p = 0.913
+  same year, division and weapon: odds ratio 0.99 (95% CI 0.73 to 1.33), p = 0.929
+  what-if, solved at the 'other days' rate: +0.9 murders solved (95% CI -16 to +17)
+  verdict: NOT SUPPORTED: the difference is within what chance alone produces.
+
+Daily table for the dashboard: 4537 days, 2014-06-01 to 2026-11-01, 1119 murders (2 murders before 2014-06-01 left out: the feed was not yet running, so per-day counts there would be too low)
+

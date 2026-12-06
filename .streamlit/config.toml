@@ -1,0 +1,10 @@
+# Dark look for the dashboard (src/app.py), styled after DPD's Crime Analytics Dashboard.
+[theme]
+base = "dark"
+backgroundColor = "#0b0c0e"
+secondaryBackgroundColor = "#1c1f23"
+primaryColor = "#4fb3c4"
+textColor = "#e8e8e8"
+
+[server]
+runOnSave = true   # Reload the page when src/app.py is saved
