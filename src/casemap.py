@@ -5,6 +5,17 @@
 import pandas as pd      # Read the CSV file
 import folium            # Create the interactive map
 
+SUMMARY_FILE = "reports/wapo_summary.csv"   # Counts only, so the dashboard needs no raw data
+OPEN_LABEL = "Open/No arrest"
+
+
+def save_summary(wapo, path=SUMMARY_FILE):
+    """Save how many homicides are mapped and how many are open with no arrest."""
+    summary = pd.DataFrame({"homicides": [len(wapo)],
+                            "open_no_arrest": [int((wapo["disposition"] == OPEN_LABEL).sum())]})
+    summary.to_csv(path, index=False)
+    return summary
+
 
 def main():
     # STEP 1: Read the Dallas homicide records from Week 9
@@ -12,6 +23,8 @@ def main():
 
     # Print the number of records to verify our data
     print(f"Dallas records: {len(wapo)}")
+    save_summary(wapo)
+    print(f"Summary saved to {SUMMARY_FILE}")
 
     # STEP 2: Create a map centered on Dallas, Texas
     m = folium.Map(
@@ -32,7 +45,7 @@ def main():
     for _, row in wapo.iterrows():
 
         # Orange means open/no arrest; green means closed
-        if row["disposition"] == "Open/No arrest":
+        if row["disposition"] == OPEN_LABEL:
             color = "orange"
         else:
             color = "green"

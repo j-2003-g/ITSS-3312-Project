@@ -1,0 +1,104 @@
+weapon,year,murders,unsolved
+Blunt object,2014,2,0
+Blunt object,2016,1,0
+Blunt object,2018,1,0
+Blunt object,2020,2,1
+Blunt object,2022,3,2
+Blunt object,2023,2,2
+Blunt object,2024,3,3
+Blunt object,2026,1,0
+"Gun, type not recorded",2018,6,5
+"Gun, type not recorded",2019,21,10
+"Gun, type not recorded",2020,39,22
+"Gun, type not recorded",2021,31,20
+"Gun, type not recorded",2022,41,26
+"Gun, type not recorded",2023,55,30
+"Gun, type not recorded",2024,47,27
+"Gun, type not recorded",2025,17,3
+"Gun, type not recorded",2026,12,5
+Handgun,2014,26,9
+Handgun,2015,42,24
+Handgun,2016,74,39
+Handgun,2017,76,37
+Handgun,2018,46,24
+Handgun,2019,47,17
+Handgun,2020,50,23
+Handgun,2021,47,28
+Handgun,2022,51,18
+Handgun,2023,34,10
+Handgun,2024,28,13
+Handgun,2025,50,20
+Handgun,2026,29,16
+"Hands, fists or feet",2014,2,1
+"Hands, fists or feet",2015,1,1
+"Hands, fists or feet",2016,1,0
+"Hands, fists or feet",2017,1,1
+"Hands, fists or feet",2018,1,0
+"Hands, fists or feet",2020,1,0
+"Hands, fists or feet",2021,3,1
+"Hands, fists or feet",2022,1,0
+"Hands, fists or feet",2023,3,0
+"Hands, fists or feet",2024,1,0
+"Hands, fists or feet",2026,1,0
+Knife or cutting tool,2014,2,2
+Knife or cutting tool,2015,8,4
+Knife or cutting tool,2016,3,2
+Knife or cutting tool,2017,7,1
+Knife or cutting tool,2018,7,5
+Knife or cutting tool,2019,2,1
+Knife or cutting tool,2020,3,1
+Knife or cutting tool,2021,4,1
+Knife or cutting tool,2022,2,1
+Knife or cutting tool,2023,4,1
+Knife or cutting tool,2024,4,1
+Knife or cutting tool,2025,6,3
+Knife or cutting tool,2026,2,1
+Other,2014,4,3
+Other,2015,5,3
+Other,2016,24,7
+Other,2017,10,3
+Other,2018,1,0
+Other,2019,5,3
+Other,2020,3,2
+Other,2023,3,1
+Other,2024,3,1
+Other,2025,2,1
+Other,2026,1,1
+Other gun,2014,2,1
+Other gun,2015,4,3
+Other gun,2016,2,2
+Other gun,2017,7,4
+Other gun,2018,3,1
+Other gun,2022,1,1
+Other gun,2025,1,1
+"Rifle, shotgun or assault weapon",2014,1,0
+"Rifle, shotgun or assault weapon",2015,3,0
+"Rifle, shotgun or assault weapon",2016,7,5
+"Rifle, shotgun or assault weapon",2017,6,3
+"Rifle, shotgun or assault weapon",2018,4,1
+"Rifle, shotgun or assault weapon",2019,2,1
+"Rifle, shotgun or assault weapon",2020,2,1
+"Rifle, shotgun or assault weapon",2021,3,3
+"Rifle, shotgun or assault weapon",2022,1,0
+"Rifle, shotgun or assault weapon",2023,3,0
+"Rifle, shotgun or assault weapon",2025,3,2
+"Rifle, shotgun or assault weapon",2026,3,1
+Unknown,2014,1,0
+Unknown,2015,4,3
+Unknown,2016,3,3
+Unknown,2017,2,2
+Unknown,2018,2,0
+Unknown,2019,5,3
+Unknown,2021,1,0
+Unknown,2022,5,3
+Unknown,2023,4,3
+Unknown,2024,3,2
+Unknown,2025,3,1
+Unknown,2026,4,2
+Vehicle,2017,3,1
+Vehicle,2018,2,1
+Vehicle,2019,1,0
+Vehicle,2022,1,1
+Vehicle,2023,2,0
+Vehicle,2024,1,0
+Vehicle,2026,1,0

@@ -55,11 +55,15 @@ python -m src.intake    # writes reports/cases_clean.csv, reports/quarantine.csv
 python -m src.get_data  # wk9: downloads data/map_ucr.csv, data/wapo_dallas.csv and data/weather_dallas.csv (gitignored)
 python -m src.series    # wk9: writes reports/dallas_series.csv, prints sanity checks
 python -m src.charts    # wk10: writes reports/clearance_trend.png
-python -m src.casemap   # wk10: writes reports/dallas_map.html
+python -m src.casemap   # wk10: writes reports/dallas_map.html and reports/wapo_summary.csv
 python -m src.fetch_city  # wk11: fetches once into data/raw_incidents.json, builds data/case.db
 python -m src.queries   # wk11: murders per year, top 5 beats, our slice, city vs FBI
 python -m src.factor    # wk12: fetches DPD staffing (FBI), runs the regressions; saves
                         #       factor_results.txt, factor_merged.csv, factor_model.json for the app
+python -m src.predict   # wk13: trains three models; saves reports/feature_importances.csv and
+                        #       reports/weapon_summary.csv for the app
+python -m src.weather   # rain/heat tests; saves reports/weather_*.csv for the app
+streamlit run src/app.py  # wk14: the dashboard (reads only reports/, so it needs no data/ files)
 pytest                  # runs every test in tests/
 ```
 

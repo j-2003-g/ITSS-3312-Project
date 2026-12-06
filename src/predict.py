@@ -45,6 +45,7 @@ from sklearn.preprocessing import StandardScaler
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CASE_DB = PROJECT_ROOT / "data" / "case.db"
 IMPORTANCES_FILE = PROJECT_ROOT / "reports" / "feature_importances.csv"   # Week 14's Model tab reads this
+WEAPON_SUMMARY_FILE = PROJECT_ROOT / "reports" / "weapon_summary.csv"     # Counts only, for the dashboard
 
 QUERY = """SELECT incidentnum, servyr, month1, time1, date1, division, premise,
                   lat, lon, comprace, compsex, victimtype, weaponused, ucr_disp
@@ -71,6 +72,21 @@ FEATURE_GROUPS = {                # Kinds of fact, each tested alone
     "weapon": ["weaponused"],
 }
 RATE_COLUMNS = ["weaponused", "compsex", "comprace", "division"]   # Plain unsolved rates printed for the notes
+
+# The feed has 27 weapon labels; the dashboard ranks these readable groups instead.
+# Anything not listed counts as "Other"; a blank weapon counts as "Unknown".
+WEAPON_GROUPS = {
+    "Handgun": ["Handgun"],
+    "Gun, type not recorded": ["Firearm (Type Not Stated)"],
+    "Rifle, shotgun or assault weapon": ["Rifle", "Shotgun", "Assault Weapon"],
+    "Other gun": ["Other Firearm", "Other Gun"],
+    "Knife or cutting tool": ["Other Cutting Stabbing Inst.", "Pocket Knife", "Butcher Knife", "Switchblade"],
+    "Hands, fists or feet": ["Personal Weapons (Hands-Feet ETC)"],
+    "Blunt object": ["Blunt Object", "BlackJack/Club/Brick/Bat/Tire Iron", "Missile/Rock"],
+    "Vehicle": ["Vehicle", "Motor Vehicle"],
+    "Unknown": ["Unknown", ""],
+}
+OTHER_WEAPON = "Other"
 
 
 def load_incidents(path=CASE_DB):
@@ -171,6 +187,27 @@ def unsolved_rates(cases, column):
             .sort_values("cases", ascending=False))
 
 
+def weapon_group(label):
+    """Put one of the feed's weapon labels into a readable group."""
+    label = "" if pd.isna(label) else label
+    for group, labels in WEAPON_GROUPS.items():
+        if label in labels:
+            return group
+    return OTHER_WEAPON
+
+
+def weapon_summary(incidents, cases):
+    """Murders and unsolved counts per weapon group and year, for the dashboard.
+
+    cases come from clean_incidents (one row per case), which pools rare weapons
+    into "Other (rare)", so the original label is looked up in incidents instead.
+    """
+    original = incidents.drop_duplicates("incidentnum").set_index("incidentnum")["weaponused"]
+    grouped = cases.assign(weapon=cases["incidentnum"].map(original).map(weapon_group))
+    return (grouped.groupby(["weapon", "year"])["unsolved"].agg(murders="count", unsolved="sum")
+            .reset_index())
+
+
 def importances(models, columns):
     """Return (logistic coefficients, tree importances), each as a Series indexed by feature."""
     logit = models["logistic"].named_steps["logisticregression"]
@@ -206,6 +243,8 @@ def main():
     IMPORTANCES_FILE.parent.mkdir(exist_ok=True)
     tree_imp.rename_axis("feature").rename("importance").to_csv(IMPORTANCES_FILE)
     print(f"\nwrote {IMPORTANCES_FILE.relative_to(PROJECT_ROOT)}")
+    weapon_summary(incidents, cases).to_csv(WEAPON_SUMMARY_FILE, index=False)
+    print(f"wrote {WEAPON_SUMMARY_FILE.relative_to(PROJECT_ROOT)}")
 
     print(f"\nROBUSTNESS: {CV_FOLDS}-FOLD CROSS-VALIDATED ACCURACY (same features, {CV_FOLDS} different splits)")
     print(cross_validated(X, y).round(3).to_string(index=False))

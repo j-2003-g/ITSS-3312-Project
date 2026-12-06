@@ -7,7 +7,8 @@
 
 import pandas as pd
 import pytest
-from src.predict import CASE_DB, build_features, importances, load_incidents, pool_rare, run_models
+from src.predict import (CASE_DB, build_features, clean_incidents, importances, load_incidents, pool_rare,
+                         run_models, weapon_group, weapon_summary)
 
 
 def incident(num, ucr_disp, lat=32.8):
@@ -67,3 +68,24 @@ def test_three_models_scored_with_baseline_and_reproducible():
     pd.testing.assert_frame_equal(first, second)      # random_state fixed everywhere
     coefs, tree_imp = importances(models, X.columns)
     assert set(coefs.index) == set(tree_imp.index) == set(X.columns)
+
+
+# ---------- The weapon summary the dashboard reads ----------
+
+
+def test_weapon_groups_keep_rare_labels_readable():
+    assert weapon_group("Handgun") == "Handgun"
+    assert weapon_group("Pocket Knife") == "Knife or cutting tool"
+    assert weapon_group("Explosives") == "Other"                     # Not listed in any group
+    assert weapon_group(None) == "Unknown"                           # Blank weapon
+
+
+def test_weapon_summary_counts_cases_by_original_weapon():
+    rows = [incident("1-2020", "Open"), incident("2-2020", "Closed"), incident("3-2020", "Open")]
+    rows[2]["weaponused"] = "Pocket Knife"           # Rare, so clean_incidents pools it; the summary must not
+    rows.append(dict(rows[0]))                       # Second victim row of case 1: still one case
+    incidents = pd.DataFrame(rows)
+    cases, _ = clean_incidents(incidents)
+    summary = weapon_summary(incidents, cases).set_index("weapon")
+    assert summary.loc["Handgun", "murders"] == 2 and summary.loc["Handgun", "unsolved"] == 1
+    assert summary.loc["Knife or cutting tool", "murders"] == 1

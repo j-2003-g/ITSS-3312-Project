@@ -13,12 +13,12 @@
 # The app reads files other scripts already made:
 #   reports/dallas_series.csv                     (python -m src.series, week 9)
 #   reports/dallas_map.html                       (python -m src.casemap, week 10)
-#   data/wapo_dallas.csv                          (python -m src.get_data, week 9; optional)
-#   data/case.db                                  (python -m src.fetch_city, week 11) for the weapon chart
-#   reports/feature_importances.csv               (python -m src.predict, week 13)
+#   reports/wapo_summary.csv                      (python -m src.casemap, week 10)
+#   reports/feature_importances.csv, weapon_summary.csv   (python -m src.predict, week 13)
 #   reports/weather_days.csv, weather_whatif.csv  (python -m src.weather)
-# The weapon chart only counts case.db rows after src/predict.py's cleaning, and the
-# weather sliders reuse src/weather.py's functions, so the numbers match those scripts.
+# Every file is in reports/ and committed, so the app needs no raw data (data/ is
+# gitignored) and runs on a server straight after git pull. The weather sliders reuse
+# src/weather.py's functions, so the numbers match that script.
 # If a file is missing, that panel says which command makes it instead of crashing.
 # The dark colors come from .streamlit/config.toml.
 
@@ -35,8 +35,8 @@ from src.weather import by_band, by_threshold, compare_days   # noqa: E402  (nee
 # Settings (ALL CAPS = a value that doesn't change)
 SERIES_FILE = PROJECT_ROOT / "reports" / "dallas_series.csv"
 MAP_FILE = PROJECT_ROOT / "reports" / "dallas_map.html"
-WAPO_FILE = PROJECT_ROOT / "data" / "wapo_dallas.csv"
-CASE_DB = PROJECT_ROOT / "data" / "case.db"
+WAPO_SUMMARY_FILE = PROJECT_ROOT / "reports" / "wapo_summary.csv"       # Homicides mapped, open with no arrest
+WEAPON_FILE = PROJECT_ROOT / "reports" / "weapon_summary.csv"           # Murders and unsolved by weapon and year
 IMPORTANCES_FILE = PROJECT_ROOT / "reports" / "feature_importances.csv"
 WEATHER_DAYS_FILE = PROJECT_ROOT / "reports" / "weather_days.csv"        # One row per day (counts only)
 WEATHER_TESTS_FILE = PROJECT_ROOT / "reports" / "weather_whatif.csv"     # The two pre-registered tests
@@ -56,22 +56,6 @@ CHART_NOTES = {2017: ("2017: 80%", True), 2018: ("2018: 40%", False),
 SIDE_CHART_PX = 420           # Roughly how wide a side-column chart draws, for sizing bars
 MAP_HEIGHT = 470
 TOP_FEATURES = 6
-WAPO_SOLVED = "Open/No arrest"   # The map colors this value orange; everything else is green
-UNSOLVED_DISPOSITIONS = ["Open", "Suspended"]   # Same definition as week 13
-
-# The city feed has 27 weapon labels; these readable groups keep the ranking short.
-# Anything not listed here counts as "Other".
-WEAPON_GROUPS = {
-    "Handgun": ["Handgun"],
-    "Gun, type not recorded": ["Firearm (Type Not Stated)"],
-    "Rifle, shotgun or assault weapon": ["Rifle", "Shotgun", "Assault Weapon"],
-    "Other gun": ["Other Firearm", "Other Gun"],
-    "Knife or cutting tool": ["Other Cutting Stabbing Inst.", "Pocket Knife", "Butcher Knife", "Switchblade"],
-    "Hands, fists or feet": ["Personal Weapons (Hands-Feet ETC)"],
-    "Blunt object": ["Blunt Object", "BlackJack/Club/Brick/Bat/Tire Iron", "Missile/Rock"],
-    "Vehicle": ["Vehicle", "Motor Vehicle"],
-    "Unknown": ["Unknown", ""],
-}
 
 # Plain-English names for the model's feature columns (week 13)
 FEATURE_NAMES = {"lat": "Location (north-south)", "lon": "Location (east-west)", "year": "Year",
@@ -109,33 +93,25 @@ div[data-testid="stVerticalBlock"] {gap: 0.55rem;}
 # ==========================================
 
 @st.cache_data
+def read_csv(path, modified):
+    """Read a CSV. modified (the file's timestamp) is only there so an updated file is re-read."""
+    return pd.read_csv(path)
+
+
 def load_csv(path):
-    """Read a CSV, or return None if it hasn't been made yet."""
-    return pd.read_csv(path) if Path(path).exists() else None
+    """Read a CSV, or return None if it hasn't been made yet. Never caches a missing file,
+    so a file added later (for example after git pull) shows up on the next page load."""
+    path = Path(path)
+    return read_csv(path, path.stat().st_mtime) if path.exists() else None
 
 
-def weapon_group(label):
-    """Put one of the city's weapon labels into a readable group."""
-    label = "" if pd.isna(label) else label
-    for group, labels in WEAPON_GROUPS.items():
-        if label in labels:
-            return group
-    return "Other"
-
-
-@st.cache_data
 def load_weapons():
-    """Murders and share unsolved per weapon group, from case.db (None if it hasn't been built)."""
-    if not CASE_DB.exists():
+    """Murders and share unsolved per weapon group, all years together, ranked greatest to least."""
+    by_year = load_csv(WEAPON_FILE)
+    if by_year is None:
         return None
-    from src.predict import clean_incidents, load_incidents   # Imported here: it loads scikit-learn
-    raw = load_incidents()
-    cases, _ = clean_incidents(raw)                            # Same 1,121 murders as week 13
-    # clean_incidents pools rare weapons into "Other (rare)", so take the original label instead
-    original = raw.drop_duplicates("incidentnum").set_index("incidentnum").weaponused
-    cases = cases.assign(weapon=cases.incidentnum.map(original).map(weapon_group))
-    table = cases.groupby("weapon").agg(murders=("unsolved", "size"), unsolved=("unsolved", "mean"))
-    table = table.assign(share=table.murders / table.murders.sum())
+    table = by_year.groupby("weapon")[["murders", "unsolved"]].sum()
+    table = table.assign(unsolved=table.unsolved / table.murders, share=table.murders / table.murders.sum())
     return table.reset_index().sort_values("murders", ascending=False)
 
 
@@ -292,7 +268,7 @@ st.set_page_config(page_title="The Dallas Clearance Project", layout="wide")
 st.markdown(PAGE_STYLE, unsafe_allow_html=True)
 
 series = load_csv(SERIES_FILE)
-wapo = load_csv(WAPO_FILE)
+wapo = load_csv(WAPO_SUMMARY_FILE)
 weapons = load_weapons()
 weather_days = load_csv(WEATHER_DAYS_FILE)
 weather_tests = load_csv(WEATHER_TESTS_FILE)
@@ -323,8 +299,8 @@ if view is not None:
     tile(tiles[1], f"{cleared / reported:.0%}", "Share cleared", span)
     tile(tiles[2], f"{reported - cleared:,}", "Not cleared", span)
 if wapo is not None:
-    open_cases = int((wapo.disposition == WAPO_SOLVED).sum())
-    tile(tiles[3], f"{open_cases / len(wapo):.0%}", "Open, no arrest",
+    open_cases, mapped = int(wapo.open_no_arrest.iloc[0]), int(wapo.homicides.iloc[0])
+    tile(tiles[3], f"{open_cases / mapped:.0%}", "Open, no arrest",
          "Washington Post, 2007-2017")
 if weapons is not None:
     city_total = int(weapons.murders.sum())
@@ -372,7 +348,7 @@ with right:
     with st.container(border=True):
         panel_title("Murders by weapon", "City of Dallas police feed, 2014-2026, ranked greatest to least")
         if weapons is None:
-            missing(CASE_DB, "python -m src.fetch_city")
+            missing(WEAPON_FILE, "python -m src.predict")
         else:
             st.altair_chart(ranked_bars(weapons, "weapon", "murders", ",", [
                 alt.Tooltip("weapon:N", title="Weapon"),
