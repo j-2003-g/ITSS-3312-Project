@@ -3,14 +3,12 @@
 # the app's menu (one [theme] alone hides it). System follows the viewer's computer.
 
 [theme.light]
-base = "light"
 backgroundColor = "#ffffff"
 secondaryBackgroundColor = "#eef3f4"
 primaryColor = "#1f8597"
 textColor = "#1a1d21"
 
 [theme.dark]
-base = "dark"
 backgroundColor = "#0b0c0e"
 secondaryBackgroundColor = "#1c1f23"
 primaryColor = "#4fb3c4"

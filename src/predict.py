@@ -46,6 +46,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CASE_DB = PROJECT_ROOT / "data" / "case.db"
 IMPORTANCES_FILE = PROJECT_ROOT / "reports" / "feature_importances.csv"   # Week 14's Model tab reads this
 WEAPON_SUMMARY_FILE = PROJECT_ROOT / "reports" / "weapon_summary.csv"     # Counts only, for the dashboard
+RACE_SUMMARY_FILE = PROJECT_ROOT / "reports" / "victim_race_summary.csv"  # Counts only, for the dashboard
 
 QUERY = """SELECT incidentnum, servyr, month1, time1, date1, division, premise,
                   lat, lon, comprace, compsex, victimtype, weaponused, ucr_disp
@@ -87,6 +88,8 @@ WEAPON_GROUPS = {
     "Unknown": ["Unknown", ""],
 }
 OTHER_WEAPON = "Other"
+RACE_RARE_LABEL = "Other or unknown"     # Victim races with under 20 cases (and "Unknown") pooled
+RACE_TEST_MIN = 30                      # Only groups this big go into the chi-square test
 
 
 def load_incidents(path=CASE_DB):
@@ -208,6 +211,24 @@ def weapon_summary(incidents, cases):
             .reset_index())
 
 
+def race_summary(cases):
+    """Murders, unsolved, share unsolved (with a 95% Wilson range) per victim race.
+
+    p_value is one chi-square test of whether the share unsolved differs across the
+    groups with at least RACE_TEST_MIN cases; it is the same on every row.
+    """
+    from scipy.stats import chi2_contingency
+    from statsmodels.stats.proportion import proportion_confint
+    table = (cases.assign(race=cases["comprace"].replace({RARE_LABEL: RACE_RARE_LABEL}))
+             .groupby("race")["unsolved"].agg(murders="count", unsolved="sum").reset_index())
+    low, high = proportion_confint(table["unsolved"], table["murders"], method="wilson")
+    tested = table[table["murders"] >= RACE_TEST_MIN]
+    counts = pd.DataFrame({"unsolved": tested["unsolved"], "solved": tested["murders"] - tested["unsolved"]})
+    p_value = chi2_contingency(counts)[1] if len(tested) > 1 else float("nan")
+    return table.assign(share=table["unsolved"] / table["murders"], share_low=low, share_high=high,
+                        p_value=p_value).sort_values("murders", ascending=False)
+
+
 def importances(models, columns):
     """Return (logistic coefficients, tree importances), each as a Series indexed by feature."""
     logit = models["logistic"].named_steps["logisticregression"]
@@ -245,6 +266,10 @@ def main():
     print(f"\nwrote {IMPORTANCES_FILE.relative_to(PROJECT_ROOT)}")
     weapon_summary(incidents, cases).to_csv(WEAPON_SUMMARY_FILE, index=False)
     print(f"wrote {WEAPON_SUMMARY_FILE.relative_to(PROJECT_ROOT)}")
+    races = race_summary(cases)
+    races.to_csv(RACE_SUMMARY_FILE, index=False)
+    print(f"wrote {RACE_SUMMARY_FILE.relative_to(PROJECT_ROOT)}")
+    print(races.round(3).to_string(index=False))
 
     print(f"\nROBUSTNESS: {CV_FOLDS}-FOLD CROSS-VALIDATED ACCURACY (same features, {CV_FOLDS} different splits)")
     print(cross_validated(X, y).round(3).to_string(index=False))

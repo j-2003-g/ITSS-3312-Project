@@ -7,6 +7,7 @@
 #   banner + year filter
 #   headline tiles
 #   clearance over time | map of cases | murders by weapon + what predicts unsolved
+#   reporting gap | officers and clearance | unsolved by victim race
 #   three what-ifs side by side: clearance rate | rain | temperature
 #   details in expanders at the bottom
 #
@@ -16,6 +17,9 @@
 #   reports/wapo_summary.csv                      (python -m src.casemap, week 10)
 #   reports/feature_importances.csv, weapon_summary.csv   (python -m src.predict, week 13)
 #   reports/weather_days.csv, weather_whatif.csv  (python -m src.weather)
+#   reports/reporting_gap.csv, top_beats.csv, division_share.csv   (python -m src.queries, week 11)
+#   reports/factor_merged.csv, factor_model.json  (python -m src.factor, week 12)
+#   reports/victim_race_summary.csv               (python -m src.predict, week 13)
 # Every file is in reports/ and committed, so the app needs no raw data (data/ is
 # gitignored) and runs on a server straight after git pull. The weather sliders reuse
 # src/weather.py's functions, so the numbers match that script.
@@ -23,6 +27,7 @@
 # Light and dark colors come from .streamlit/config.toml; the page's own boxes use
 # see-through grays and inherited text colors, so they suit either theme.
 
+import json
 import sys
 from pathlib import Path
 import altair as alt          # Charts with readable axes and tooltips (installed with Streamlit)
@@ -41,6 +46,13 @@ WEAPON_FILE = PROJECT_ROOT / "reports" / "weapon_summary.csv"           # Murder
 IMPORTANCES_FILE = PROJECT_ROOT / "reports" / "feature_importances.csv"
 WEATHER_DAYS_FILE = PROJECT_ROOT / "reports" / "weather_days.csv"        # One row per day (counts only)
 WEATHER_TESTS_FILE = PROJECT_ROOT / "reports" / "weather_whatif.csv"     # The two pre-registered tests
+REPORTING_GAP_FILE = PROJECT_ROOT / "reports" / "reporting_gap.csv"     # FBI vs city feed per year
+TOP_BEATS_FILE = PROJECT_ROOT / "reports" / "top_beats.csv"
+DIVISION_SHARE_FILE = PROJECT_ROOT / "reports" / "division_share.csv"
+FACTOR_DATA_FILE = PROJECT_ROOT / "reports" / "factor_merged.csv"      # Staffing vs clearance per year
+FACTOR_MODEL_FILE = PROJECT_ROOT / "reports" / "factor_model.json"     # The staffing regressions
+RACE_FILE = PROJECT_ROOT / "reports" / "victim_race_summary.csv"
+PENSION_YEARS = [2016, 2017, 2018]   # Dallas Police and Fire Pension exodus (factor_writeup.md)
 
 RAIN_STEPS = [0.01, 0.05, 0.10, 0.25, 0.50, 0.75, 1.00, 1.50, 2.00]   # Rain slider stops, in inches
 TEMP_EDGES = [-100, 50, 60, 70, 80, 90, 100, 200]                       # 10-degree bands of the daily high
@@ -368,6 +380,116 @@ with right:
                 alt.Tooltip("label:N", title="Feature"),
                 alt.Tooltip("importance:Q", title="Share of the tree's decisions", format=".1%")], bar_px=26),
                 width="stretch")
+
+# ==========================================
+# EVIDENCE ROW: reporting gap | officers and clearance | unsolved by victim race
+# ==========================================
+
+gap_col, factor_col, race_col = st.columns(3)
+
+with gap_col:
+    with st.container(border=True):
+        panel_title("How many murders the city's public feed shows",
+                    "Murders per year: FBI count vs the City of Dallas police feed, 2014-2025")
+        gap = load_csv(REPORTING_GAP_FILE)
+        if gap is None:
+            missing(REPORTING_GAP_FILE, "python -m src.queries")
+        else:
+            tooltip = [alt.Tooltip("year:Q", title="Year", format="d"),
+                       alt.Tooltip("fbi_mrd:Q", title="FBI count"),
+                       alt.Tooltip("city_feed:Q", title="City feed"),
+                       alt.Tooltip("city_pct_of_fbi:Q", title="City feed as % of FBI")]
+            x_axis = year_axis(int(gap.year.min()), int(gap.year.max()))
+            fbi_bars = alt.Chart(gap).mark_bar(color=NOTE_COLOR, opacity=0.45, size=22).encode(
+                x=x_axis, y=alt.Y("fbi_mrd:Q", title="Murders", axis=alt.Axis(tickCount=4)), tooltip=tooltip)
+            city_bars = alt.Chart(gap).mark_bar(color=LINE_COLOR, size=12).encode(
+                x=x_axis, y="city_feed:Q", tooltip=tooltip)
+            st.altair_chart((fbi_bars + city_bars).properties(height=200), width="stretch")
+            city_total, fbi_total = int(gap.city_feed.sum()), int(gap.fbi_mrd.sum())
+            small(f"Gray = FBI count, teal = city feed. The public feed shows <b>{city_total / fbi_total:.0%}</b> "
+                  f"of the murders Dallas reported to the FBI ({city_total:,} of {fbi_total:,}), from "
+                  f"{gap.city_pct_of_fbi.min()}% to {gap.city_pct_of_fbi.max()}% by year. The portal says its "
+                  "rows are filtered for privacy. 2014 starts June 1; 2025 is still being reported.")
+            beats, share = load_csv(TOP_BEATS_FILE), load_csv(DIVISION_SHARE_FILE)
+            if beats is not None:
+                listed = " · ".join(f"{b.beat} ({b.division.title()}) {b.murders}" for b in beats.itertuples())
+                note = ""
+                if share is not None:
+                    row = share.iloc[0]
+                    note = (f" The {row.division.title()} division alone has {row.pct:.1f}% "
+                            f"({row.murders:,} of {row.all_murders:,}).")
+                small(f"<b>Most murders by police beat since 2014:</b> {listed}.{note} "
+                      "Counts victims from the city feed.")
+
+with factor_col:
+    with st.container(border=True):
+        panel_title("Do more officers mean more murders solved?",
+                    "Dallas PD sworn officers per 100 homicides vs share cleared, one dot per year, 1985-2025")
+        factor = load_csv(FACTOR_DATA_FILE)
+        if factor is None or not FACTOR_MODEL_FILE.exists():
+            missing(FACTOR_DATA_FILE, "python -m src.factor")
+        else:
+            models = json.loads(FACTOR_MODEL_FILE.read_text(encoding="utf-8"))["models"]
+            primary, lag = models["primary"], models["lag1"]
+            points = factor.dropna(subset=["officers_per_100_homicides"]).assign(
+                pension=lambda d: d.year.isin(PENSION_YEARS))
+            line_x = [primary["factor_min"], primary["factor_max"]]
+            fit = pd.DataFrame({"x": line_x, "y": [primary["intercept"] + primary["coef"] * v for v in line_x]})
+            dots = alt.Chart(points).mark_point(filled=True, size=55).encode(
+                x=alt.X("officers_per_100_homicides:Q", title="Officers per 100 homicides",
+                        scale=alt.Scale(zero=False), axis=alt.Axis(tickCount=5)),
+                y=alt.Y("clearance:Q", title="Share cleared", scale=alt.Scale(domain=[0, 1]),
+                        axis=alt.Axis(format="%", tickCount=5)),
+                color=alt.condition("datum.pension", alt.value("#e8a33d"), alt.value(LINE_COLOR)),
+                tooltip=[alt.Tooltip("year:Q", title="Year", format="d"),
+                         alt.Tooltip("sworn_total:Q", title="Sworn officers", format=","),
+                         alt.Tooltip("reported:Q", title="Murders reported"),
+                         alt.Tooltip("officers_per_100_homicides:Q", title="Officers per 100 homicides",
+                                     format=",.0f"),
+                         alt.Tooltip("clearance:Q", title="Share cleared", format=".0%")])
+            trend = alt.Chart(fit).mark_line(color=NOTE_COLOR, strokeDash=[5, 4]).encode(x="x:Q", y="y:Q")
+            st.altair_chart((trend + dots).properties(height=200), width="stretch")
+            small(f"<b>Hypothesis, set before testing:</b> more officers per homicide, more murders cleared. "
+                  f"<b>Not supported.</b> Years with more officers per homicide had slightly <i>lower</i> "
+                  f"clearance (dashed line; p = {primary['p_value']:.3f}, explains {primary['r_squared']:.0%} "
+                  f"of the variation; the year after: p = {lag['p_value']:.3f}, {lag['r_squared']:.0%}). "
+                  "Most likely a long-run trend: the force grew while clearance drifted down for other reasons, "
+                  "so this is not evidence that officers lower clearance. Orange = 2016-2018, when the "
+                  "pension crisis drove veteran officers out; 2017's high and 2018's low both fall there.")
+
+with race_col:
+    with st.container(border=True):
+        panel_title("Share unsolved by victim race",
+                    "City of Dallas police feed, 2014-2026. Line = 95% range; dashed = all victims")
+        races = load_csv(RACE_FILE)
+        if races is None:
+            missing(RACE_FILE, "python -m src.predict")
+        else:
+            overall = races.unsolved.sum() / races.murders.sum()
+            order = races.race.tolist()
+            tooltip = [alt.Tooltip("race:N", title="Victim race"),
+                       alt.Tooltip("share:Q", title="Share unsolved", format=".0%"),
+                       alt.Tooltip("share_low:Q", title="95% range from", format=".0%"),
+                       alt.Tooltip("share_high:Q", title="95% range to", format=".0%"),
+                       alt.Tooltip("murders:Q", title="Murders", format=",")]
+            y = alt.Y("race:N", title=None, sort=order, axis=alt.Axis(labelLimit=200, ticks=False, domain=False))
+            x = alt.X("share:Q", title="Share unsolved", scale=alt.Scale(domain=[0, 1]),
+                      axis=alt.Axis(format="%", tickCount=5))
+            spread = alt.Chart(races).mark_rule(color=NOTE_COLOR, strokeWidth=2).encode(
+                y=y, x="share_low:Q", x2="share_high:Q", tooltip=tooltip)
+            dots = alt.Chart(races).mark_point(filled=True, size=90, color=LINE_COLOR).encode(
+                y=y, x=x, tooltip=tooltip)
+            labels = alt.Chart(races).mark_text(align="left", dx=8, dy=-10, fontSize=11, color=NOTE_COLOR).encode(
+                y=y, x="share:Q", text=alt.Text("share:Q", format=".0%"))
+            ref = alt.Chart(pd.DataFrame({"x": [overall]})).mark_rule(
+                color=NOTE_COLOR, strokeDash=[4, 4]).encode(x="x:Q")
+            st.altair_chart((ref + spread + dots + labels).properties(height=200), width="stretch")
+            counts = " · ".join(f"{r.race} {r.murders:,}" for r in races.itertuples())
+            small(f"<b>The differences could be chance</b> (p = {races.p_value.iloc[0]:.2f} across the three "
+                  f"largest groups). Murders: {counts}. With few cases the range is wide, so the White and "
+                  "\"Other or unknown\" figures are the least certain. This data doesn't record the "
+                  "victim-offender relationship, which national research ties closely to whether a murder "
+                  "is solved. Associations only, not causes.")
 
 # ==========================================
 # WHAT-IF ROW: clearance rate | rain | temperature

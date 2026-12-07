@@ -13,6 +13,10 @@ import pandas as pd
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DB_FILE = PROJECT_ROOT / "data" / "case.db"
 SERIES_FILE = PROJECT_ROOT / "reports" / "dallas_series.csv"   # Week 9: FBI counts via MAP
+# Saved for the dashboard, so the server needs no data/case.db (counts only, no names)
+REPORTING_GAP_FILE = PROJECT_ROOT / "reports" / "reporting_gap.csv"
+TOP_BEATS_FILE = PROJECT_ROOT / "reports" / "top_beats.csv"
+DIVISION_SHARE_FILE = PROJECT_ROOT / "reports" / "division_share.csv"
 
 FIRST_YEAR = 2014           # The city feed starts June 1, 2014
 LAST_YEAR = 2026            # Current year (partial)
@@ -90,10 +94,12 @@ def main():
     print(per_year.to_string(index=False), "\n")
 
     print(f"Q2: TOP {TOP_BEATS} BEATS SINCE {FIRST_YEAR}")
-    print(top_beats(con).to_string(index=False), "\n")
+    beats = top_beats(con)
+    print(beats.to_string(index=False), "\n")
 
     print(f"Q3: OUR SLICE, SHARE OF MURDERS IN THE {SLICE_DIVISION} DIVISION")
-    print(division_share(con).to_string(index=False), "\n")
+    share = division_share(con)
+    print(share.to_string(index=False), "\n")
     con.close()
 
     print("CITY FEED VS FBI (week 9 reports/dallas_series.csv), years both cover")
@@ -102,6 +108,10 @@ def main():
     print(comparison.to_string(index=False))
     print(f"\ntotal: city feed {comparison['city_feed'].sum()} vs FBI {comparison['fbi_mrd'].sum()} "
           f"({100 * comparison['city_feed'].sum() / comparison['fbi_mrd'].sum():.0f}%)")
+
+    for table, file in [(comparison, REPORTING_GAP_FILE), (beats, TOP_BEATS_FILE), (share, DIVISION_SHARE_FILE)]:
+        table.to_csv(file, index=False)
+        print(f"wrote {file.relative_to(PROJECT_ROOT)}")
 
 
 if __name__ == "__main__":     # Run main() only when this file is run directly

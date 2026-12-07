@@ -8,7 +8,7 @@
 import pandas as pd
 import pytest
 from src.predict import (CASE_DB, build_features, clean_incidents, importances, load_incidents, pool_rare,
-                         run_models, weapon_group, weapon_summary)
+                         race_summary, run_models, weapon_group, weapon_summary)
 
 
 def incident(num, ucr_disp, lat=32.8):
@@ -89,3 +89,14 @@ def test_weapon_summary_counts_cases_by_original_weapon():
     summary = weapon_summary(incidents, cases).set_index("weapon")
     assert summary.loc["Handgun", "murders"] == 2 and summary.loc["Handgun", "unsolved"] == 1
     assert summary.loc["Knife or cutting tool", "murders"] == 1
+
+
+def test_race_summary_shares_and_one_test_for_the_big_groups():
+    cases = pd.DataFrame({"comprace": ["Black"] * 40 + ["White"] * 40 + ["Other (rare)"] * 2,
+                          "unsolved": [1] * 20 + [0] * 20 + [1] * 10 + [0] * 30 + [1, 0]})
+    table = race_summary(cases).set_index("race")
+    assert table.loc["Black", "share"] == pytest.approx(0.5)
+    assert table.loc["White", "share"] == pytest.approx(0.25)
+    assert "Other or unknown" in table.index                       # Rare label renamed for readers
+    assert table.loc["Black", "share_low"] < 0.5 < table.loc["Black", "share_high"]
+    assert table["p_value"].nunique() == 1 and table["p_value"].iloc[0] < 0.05   # 50% vs 25% of 40 each
