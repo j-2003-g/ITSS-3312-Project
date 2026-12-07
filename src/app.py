@@ -20,7 +20,8 @@
 # gitignored) and runs on a server straight after git pull. The weather sliders reuse
 # src/weather.py's functions, so the numbers match that script.
 # If a file is missing, that panel says which command makes it instead of crashing.
-# The dark colors come from .streamlit/config.toml.
+# Light and dark colors come from .streamlit/config.toml; the page's own boxes use
+# see-through grays and inherited text colors, so they suit either theme.
 
 import sys
 from pathlib import Path
@@ -46,7 +47,7 @@ TEMP_EDGES = [-100, 50, 60, 70, 80, 90, 100, 200]                       # 10-deg
 TEMP_LABELS = ["Below 50", "50s", "60s", "70s", "80s", "90s", "100+"]
 SMALL_GROUP = 30              # Fewer murders than this: say plainly that the numbers are shaky
 
-LINE_COLOR = "#4fb3c4"        # Teal, one series per chart (matches the banner)
+LINE_COLOR = "#2f97aa"        # Mid teal, one series per chart: readable on both light and dark pages
 NOTE_COLOR = "#808495"        # Gray for chart notes, so they never look like data
 PARTIAL_YEAR = 2025           # Still being reported to the FBI
 # Notes drawn on the clearance chart: year -> (text, put the text above the point?)
@@ -71,18 +72,18 @@ div[data-testid="stVerticalBlock"] {gap: 0.55rem;}
          border-radius: 4px; padding: 14px 22px 12px; min-height: 92px;}
 .banner .title {font-size: 1.9rem; font-weight: 700; color: #ffffff; line-height: 1.15;}
 .banner .sub {font-size: 0.98rem; font-style: italic; color: #cfe6ea;}
-.tile {background: #17191c; border: 1px solid #2b2f34; border-radius: 4px;
+.tile {background: rgba(127, 127, 127, 0.08); border: 1px solid rgba(127, 127, 127, 0.28); border-radius: 4px;
        text-align: center; padding: 10px 6px 8px; margin-bottom: 1rem;}   /* Streamlit pulls the next row up 1rem */
-.tile .value {font-size: 2.1rem; font-weight: 700; line-height: 1.1; color: #f2f2f2;}
-.tile .label {font-size: 0.86rem; color: #e0e0e0;}
-.tile .note {font-size: 0.72rem; font-style: italic; color: #9aa0a6;}
-.mini {background: #202328; border-radius: 4px; text-align: center; padding: 6px 4px; margin-bottom: 1rem;}
+.tile .value {font-size: 2.1rem; font-weight: 700; line-height: 1.1;}
+.tile .label {font-size: 0.86rem;}
+.tile .note {font-size: 0.72rem; font-style: italic; opacity: 0.65;}
+.mini {background: rgba(127, 127, 127, 0.13); border-radius: 4px; text-align: center; padding: 6px 4px; margin-bottom: 1rem;}
 .mini .value {font-size: 1.35rem; font-weight: 700; line-height: 1.15;}
-.mini .label {font-size: 0.72rem; color: #b8bcc2;}
-.mini .note {font-size: 0.68rem; color: #9aa0a6;}
+.mini .label {font-size: 0.72rem; opacity: 0.8;}
+.mini .note {font-size: 0.68rem; opacity: 0.65;}
 .panel-title {font-size: 1.12rem; font-weight: 700; line-height: 1.2;}
-.panel-note {font-size: 0.78rem; font-style: italic; color: #9aa0a6; margin-bottom: 1.1rem;}   /* Gap before the chart */
-.sources {font-size: 0.8rem; color: #b8bcc2; line-height: 1.5; margin-bottom: 1rem;}
+.panel-note {font-size: 0.78rem; font-style: italic; opacity: 0.65; margin-bottom: 1.1rem;}   /* Gap before the chart */
+.sources {font-size: 0.8rem; opacity: 0.85; line-height: 1.5; margin-bottom: 1rem;}
 .small {font-size: 0.82rem; line-height: 1.35; margin-bottom: 1rem;}   /* Streamlit pulls the next element up 1rem */
 </style>
 """
@@ -199,7 +200,7 @@ def ranked_bars(data, label_field, value_field, value_format, tooltip, bar_px=22
     bars = base.mark_bar(color=LINE_COLOR, cornerRadiusTopRight=2, cornerRadiusBottomRight=2).encode(
         x=alt.X(f"{value_field}:Q", title=None, axis=None,
                 scale=alt.Scale(domainMax=float(data[value_field].max()) * 1.18)))   # Room for the labels
-    labels = base.mark_text(align="left", dx=4, fontSize=11, color="#d0d0d0").encode(
+    labels = base.mark_text(align="left", dx=4, fontSize=11, color=NOTE_COLOR).encode(
         x=f"{value_field}:Q", text=alt.Text(f"{value_field}:Q", format=value_format))
     return (bars + labels).properties(height=bar_px * len(data) + 8)
 
