@@ -91,6 +91,7 @@ Every week adds one module to `src/` and one file to `reports/`. The full plan i
 - Murder Accountability Project, UCR homicide and clearance data (UCR65_25), murderdata.org.
 - The Washington Post, Unsolved Homicide Database, github.com/washingtonpost/data-homicides, 2018 (CC BY-NC-SA 4.0).
 - City of Dallas OpenData, Police Incidents (resource qv6i-rri7), dallasopendata.com. Published for research; DPD's Crime Analytics Dashboard is the authoritative source.
+- FBI Crime Data Explorer, Law Enforcement Employees, Dallas Police Department (ORI TXDPD0000), cde.ucr.cjis.gov, accessed 2026-11-18.
 - NOAA National Centers for Environmental Information, Global Historical Climatology Network Daily Summaries, Dallas Love Field (USW00013960), ncei.noaa.gov, accessed 2026-12-06.
 
 Aggregate analysis only: these files describe real victims. No names in any output, chart or commit.
