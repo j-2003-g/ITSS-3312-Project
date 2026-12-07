@@ -93,17 +93,14 @@ div[data-testid="stVerticalBlock"] {gap: 0.55rem;}
 # LOADING (cached, so moving a slider doesn't re-read files)
 # ==========================================
 
-@st.cache_data
-def read_csv(path, modified):
-    """Read a CSV. modified (the file's timestamp) is only there so an updated file is re-read."""
-    return pd.read_csv(path)
-
-
 def load_csv(path):
-    """Read a CSV, or return None if it hasn't been made yet. Never caches a missing file,
-    so a file added later (for example after git pull) shows up on the next page load."""
+    """Read the latest CSV directly from the reports folder."""
     path = Path(path)
-    return read_csv(path, path.stat().st_mtime) if path.exists() else None
+
+    if not path.exists():
+        return None
+
+    return pd.read_csv(path)
 
 
 def load_weapons():
